@@ -37,7 +37,8 @@
       let a = this.calm || [0, 0, G];
       if (a[1] + a[2] < 0) { this.accSign *= -1; a = this.calm = a.map(n => -n); }
       this.up = a.map(n => n / len(a));
-      this.neutral = this.up.slice(); if (this.turned) { this.turned = false; this.on.turned && this.on.turned(false); } this.trim = 0; this.g = null; this.ring = []; this.cool = 0; this.twist = 0;
+      // "Straight" can only be a few degrees off level, so a phone caught mid-tilt can't leave the board pulling to one side.
+      const X = Math.sin(6 * RAD), x = Math.max(-X, Math.min(X, this.up[0])), k = Math.sqrt((1 - x * x) / (1 - this.up[0] ** 2 || 1)); this.neutral = [x, this.up[1] * k, this.up[2] * k]; if (this.turned) { this.turned = false; this.on.turned && this.on.turned(false); } this.trim = 0; this.g = null; this.ring = []; this.cool = 0; this.twist = 0;
     }
     get lean() { // -1..1ish, right edge down is positive
       const n = this.neutral ? Math.asin(Math.max(-1, Math.min(1, this.neutral[0]))) : 0;
@@ -45,6 +46,8 @@
     }
     // Nobody holds a phone the same way after every catch. Small steady leans become the new straight; real steering is quicker and bigger.
     recenter(dt) { const l = this.lean; if (Math.abs(l) < .42) this.trim += l * (1 - Math.exp(-dt / 2.5)); }
+    // Pinned against a wall and still leaning into it: that's a wrong idea of straight, not steering.
+    pinned(dt) { this.trim += this.lean * (1 - Math.exp(-dt / .5)); }
     get nose() { // nose up is positive, degrees from how you normally hold it
       const e = u => Math.atan2(u[1], u[2]); return this.neutral ? (e(this.up) - e(this.neutral)) / RAD : 0;
     }
@@ -69,7 +72,7 @@
       let a = this.rawAcc; this.learnAxes(t, a, rate);
       let w = this.map === 'xyz' ? rate : [rate[1], rate[2], rate[0]];
       if (this.turned) { a = [-a[0], -a[1], a[2]]; w = [-w[0], -w[1], w[2]]; }
-      const A = len(a), W = this.speed = len(w);
+      const A = len(a), W = this.speed = len(w); this.steady = W < 25 && Math.abs(A - G) < 1.2 ? (this.steady || 0) + dt : 0;
       // gravity direction: follow the gyro, corrected by the accelerometer whenever it is calm
       const d = dq(w, dt); this.up = qrot([-d[0], -d[1], -d[2], d[3]], this.up);
       const push = dot(a, this.up) - G;

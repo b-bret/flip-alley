@@ -219,7 +219,7 @@ function card(r) {
 function skateGo() { if (SK.game.winner) return skateStart(); $('turn').hidden = true; $('hud').hidden = false; $('coach').hidden = false; $('skip').hidden = $('timer').hidden = true; SK.state = 'hold'; SK.t = 0; coachMsg('Hold it still', 'Screen up, top of the phone pointing away from you.'); if (playing === 'swipe') { sensor.accSign = 1; sensor.map = 'xyz'; sensor.up = [0, 0, 1]; sensor.calm = null; sensor.calibrate(); } }
 const skatePrompt = () => SK.game.phase === 'match' ? coachMsg(SK.game.trick, `Match it, ${SK.game.who.name}.`) : coachMsg('Throw something', `Your pick, ${SK.game.who.name}. Any flip or spin.`);
 function skateTick(real) {
-  if (SK.state === 'hold') { const a = sensor.rawAcc ? Math.hypot(...sensor.rawAcc) : 9.81; SK.t = Math.abs(a - 9.81) > 1.5 ? 0 : SK.t + real; if (SK.t > (playing === 'swipe' ? .3 : 1.1)) { if (playing === 'motion') sensor.calibrate(); SK.state = 'go'; SK.got = undefined; snd.now(); skatePrompt(); } }
+  if (SK.state === 'hold') { const a = sensor.rawAcc ? Math.hypot(...sensor.rawAcc) : 9.81; SK.t = Math.abs(a - 9.81) > 1.5 || playing === 'motion' && !sensor.steady ? 0 : SK.t + real; if (SK.t > (playing === 'swipe' ? .3 : 1.1)) { if (playing === 'motion') sensor.calibrate(); SK.state = 'go'; SK.got = undefined; snd.now(); skatePrompt(); } }
   else if (SK.state === 'landing' && !G.p.air && !G.replay && (SK.t -= real) <= 0) { const r = SK.game.result(SK.got); if (r.kind === 'again') { SK.state = 'go'; coachMsg('Go again', r.text); snd.tick(); } else { ({ match: snd.star, set: snd.bank, letter: snd.bail, out: snd.bail, miss: snd.bail })[r.kind].call(snd); card(r); } }
 }
 function skateTrick(t, k) { if (SK.state !== 'go') return; if (k && k.name === 'Ollie') return coachMsg('Just an ollie', 'That one doesn’t count. Flip or spin it.'); SK.got = k ? k.name : null; SK.state = 'landing'; SK.t = 1; shout(k ? k.name : 'Half a flip'); }
@@ -276,7 +276,7 @@ function sim(real) {
   const dt = real * G.ts, go = mode === 'play'; p.safe = Math.max(0, p.safe - dt);
   if (go) G.speed = Math.min(12, 7.4 + p.s * .004) * (1 + .1 * G.fk); G.fk += ((G.fire ? 1 : 0) - G.fk) * (1 - Math.exp(-dt * 2)); if (go) { if (G.fire) { G.burn += dt; G.heat -= .085 * dt; evt('burn', { t: G.burn }); if (G.heat <= 0) { G.heat = 0; G.fire = false; G.burn = 0; } } else G.heat = Math.max(0, G.heat - .012 * dt); if (p.s > G.dist + 5) { G.dist = p.s; evt('dist', { s: p.s }); } G.nearT -= dt; }
   if (go) p.s += G.speed * (1 - .09 * G.wet) * dt; // water drags a little
-  if (go && playing === 'motion' && !p.air && !(p.on && p.on.grind)) sensor.recenter(real);
+  if (go && playing === 'motion' && !p.air && !(p.on && p.on.grind)) { sensor.recenter(real); p.pin = Math.abs(p.x) > World.W - .4 && p.x * p.lean > .15 ? (p.pin || 0) + real : 0; if (p.pin > .5) sensor.pinned(real); }
   const tilt = clamp(sensor.lean - (p.lean0 || 0), -1.3, 1.3), lean = playing === 'motion' ? Math.sign(tilt) * Math.max(0, Math.abs(tilt) - .1) * 1.08 : steer; // about 3 degrees of slack either side
   // Turned sideways, "level" reads differently, so balance is judged from how you're holding it now.
   const side = p.on && p.on.grind && Math.abs(p.slide) > .43; p.lean0 = (p.lean0 || 0) + ((side && playing === 'motion' ? sensor.lean : 0) - (p.lean0 || 0)) * (1 - Math.exp(-real * (side ? .7 : 2)));
@@ -363,7 +363,7 @@ function coachSet(n) { coachStep = n; coachT = clock; G.leanL = G.leanR = false;
    () => coachMsg('Now kickflip it', sw ? 'Swipe left.' : `Toss it up a little and spin it one full turn, rolling the ${goofy ? 'left' : 'right'} edge up. Catch it screen up.`)][n](); }
 function coachTick() {
   const l = playing === 'motion' ? sensor.lean : steer, t = clock - coachT;
-  if (coachStep === 0 && (playing === 'swipe' || t > 1.8)) { if (playing === 'motion') { if (!motionOn) return; const a = Math.hypot(...sensor.rawAcc); if (Math.abs(a - 9.81) > 1.5) { coachT = clock - 1; return; } sensor.calibrate(); snd.caught(); } if (G.quick) return begin(); coachSet(1); }
+  if (coachStep === 0 && (playing === 'swipe' || t > 1.8)) { if (playing === 'motion') { if (!motionOn) return; const a = Math.hypot(...sensor.rawAcc); if (Math.abs(a - 9.81) > 1.5 || sensor.steady < .6 && t < 8) return; sensor.calibrate(); snd.caught(); } if (G.quick) return begin(); coachSet(1); }
   else if (coachStep === 1) { if (l < -.45 && !G.leanL) { G.leanL = true; snd.tick(); } if (l > .45 && !G.leanR) { G.leanR = true; snd.tick(); } if (G.leanL && G.leanR && Math.abs(l) < .3) { snd.caught(); coachSet(2); } }
 }
 function coachTrick(t, k) {
