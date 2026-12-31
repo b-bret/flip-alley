@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Flip Alley</title>
+<meta name="description" content="Your phone is the skateboard. Flip it, catch it, and the board does your trick.">
+<meta property="og:title" content="Flip Alley"><meta property="og:description" content="Your phone is the skateboard. Flip it, catch it, and the board does your trick."><meta property="og:image" content="https://b-bret.github.io/flip-alley/thumb.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#17120f"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Sedgwick+Ave+Display&family=Barlow+Condensed:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light;--plum:#17120f;--sun:#f2b84b;--coral:#d8482b;--paper:#f6efe4;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#2a1d15;color:var(--paper);font:500 19px/1.3 "Barlow Condensed","Arial Narrow",sans-serif;touch-action:none;overscroll-behavior:none}
+#stage{position:fixed;inset:0}#stage.turned{transform:rotate(180deg)}
+canvas{display:block;width:100%;height:100%}
+.big{font-family:"Bowlby One",Impact,sans-serif;font-weight:400;line-height:1}
+[hidden]{display:none!important}
+button{font:700 20px/1 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--plum);background:var(--paper);border:0;border-radius:6px;min-height:50px;padding:0 20px;cursor:pointer}
+button:focus-visible{outline:4px solid var(--plum);outline-offset:2px}
+.go{background:var(--sun);font:400 22px/1 "Bowlby One",Impact,sans-serif;min-height:62px;width:100%}
+.ghost{background:transparent;padding:0 6px;white-space:nowrap;color:var(--paper);text-decoration:underline;text-underline-offset:4px;text-shadow:0 1px 4px #000}
+#hud{position:absolute;inset:0;pointer-events:none;padding:calc(12px + var(--t)) 16px calc(16px + var(--b));text-shadow:0 1px 6px #000a}
+#score{font-size:40px}#lives{display:flex;gap:6px;margin-top:8px}
+#lives i{width:26px;height:9px;border-radius:5px;background:var(--sun);box-shadow:0 1px 4px #0008}#lives i.off{background:var(--plum);opacity:.45}
+#pause{background:#17120f8c;position:absolute;right:16px;top:calc(12px + var(--t));pointer-events:auto;width:50px;padding:0;display:grid;place-items:center}
+#pause::before{content:"";width:16px;height:18px;border:solid var(--paper);border-width:0 5px}
+#called{position:absolute;right:16px;top:calc(74px + var(--t));text-align:right;font-weight:700;color:var(--sun)}
+#trick{position:absolute;left:12px;right:12px;top:21%;text-align:center;font-size:clamp(30px,10vw,54px);color:var(--paper);text-shadow:0 2px 18px #000b,0 1px 3px #000;opacity:0;overflow-wrap:break-word}
+#trick.on{animation:slam 1.3s both}
+@keyframes slam{0%{opacity:0;transform:scale(1.7) rotate(-5deg)}14%{opacity:1;transform:rotate(-3deg)}75%{opacity:1;transform:rotate(-3deg)}100%{opacity:0;transform:translateY(-20px) rotate(-3deg)}}
+#combo{position:absolute;left:16px;right:16px;bottom:calc(20px + var(--b));text-align:center;font-weight:700;font-size:21px}#combo b{display:block;font:400 30px/1.1 "Bowlby One",Impact,sans-serif}
+#bal{position:absolute;left:15%;right:15%;bottom:calc(88px + var(--b));height:16px;border-radius:8px;background:linear-gradient(90deg,var(--coral) 0 18%,var(--paper) 18% 82%,var(--coral) 82%);box-shadow:0 2px 8px #0009;opacity:.92}
+#bal i{position:absolute;left:50%;top:-8px;width:10px;height:32px;margin-left:-5px;border-radius:5px;background:var(--plum)}
+#flash{position:absolute;inset:0;border:14px solid var(--sun);opacity:0;pointer-events:none}
+.panel{position:absolute;inset:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:calc(20px + var(--t)) 20px calc(18px + var(--b));touch-action:pan-y}
+.panel>*{width:100%;max-width:420px;flex:none}
+.panel h1{font-size:clamp(56px,19vw,92px);line-height:.88;margin:0 0 auto;color:var(--paper);text-shadow:0 4px 26px #000a;transform:rotate(-4deg);transform-origin:0 50%;padding-top:14px}
+.panel h2{font-size:38px;margin:0 0 10px;text-shadow:0 2px 14px #000}
+.card{background:#17120fc7;border-radius:8px;padding:14px 16px;margin:0 0 12px}.card p{margin:0}.card p+p{margin-top:8px}.card b{color:var(--sun);font-weight:700}
+.row{display:flex;gap:10px;margin-top:10px}.row>*{flex:1}
+#menu{background:linear-gradient(#17120f55,#0000 25%,#0000 45%,#17120fd9)}
+#over,#paused{background:#17120fb8}
+#loading i{display:block;height:6px;border-radius:3px;background:#f6efe433;overflow:hidden;margin-top:8px}#loading i b{display:block;height:100%;width:0;background:var(--sun)}button:disabled{opacity:.45}
+#final{font-size:clamp(56px,19vw,84px);color:var(--sun)}
+#coach{justify-content:flex-start;pointer-events:none;padding-top:calc(84px + var(--t))}#coach button{pointer-events:auto}#coach h2{text-align:center;font-size:32px}#coach p{text-align:center;margin:0;font-size:21px;font-weight:700;text-shadow:0 1px 8px #000}
+#coach .ghost{margin-top:auto}
+#heat{width:98px;height:8px;border-radius:4px;background:#17120f80;margin-top:9px;overflow:hidden}#heat i{display:block;height:100%;border-radius:4px;background:var(--coral);transition:width .15s}#heat.on{box-shadow:0 0 16px 3px #ff7a2a}#heat.on i{background:var(--sun)}
+#hot{font-weight:700;color:var(--paper);text-shadow:0 1px 5px #000,0 0 2px #000;margin-top:3px}
+#throw{position:absolute;left:20px;right:20px;top:calc(21% + clamp(34px,11vw,60px) + 8px);text-align:center;font-weight:700;font-size:18px;line-height:1.2;text-wrap:balance;opacity:0}#throw.on{animation:fade 2.6s both}@keyframes fade{0%,100%{opacity:0}12%,80%{opacity:1}}
+#toast{position:absolute;left:50%;top:calc(21% - 52px);transform:translate(-50%,-10px);max-width:88%;width:max-content;padding:7px 14px;border-radius:6px;background:#17120fd9;font-weight:700;text-align:center;opacity:0;transition:.25s}#toast.on{opacity:1;transform:translate(-50%,0)}
+.goals,.scores{list-style:none;margin:6px 0 0;padding:0}.goals li{padding-left:24px;position:relative}.goals li::before{content:"";position:absolute;left:2px;top:6px;width:12px;height:12px;border:2px solid var(--sun);border-radius:50%}.goals li.done::before{background:var(--sun)}.goals span{opacity:.7}
+.scores{margin:0}.scores li{display:flex;justify-content:space-between;gap:12px}.scores li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.scores .quiet{display:block}
+.dim{background:#17120fb8}.small{font-size:16px;margin:0 0 10px;text-align:center}.three button{padding:0 6px}
+.person{display:flex;gap:10px;margin-bottom:10px}.person button{width:104px;padding:0}input,textarea{flex:1;font:500 20px/1.3 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--paper);background:#17120fc7;border:2px solid #f6efe455;border-radius:6px;min-height:50px;padding:0 14px;-webkit-user-select:text;user-select:text}textarea{padding:10px 14px;margin-bottom:10px}input:focus{outline:0;border-color:var(--sun)}
+#news{font-size:28px;color:var(--sun);margin:0 0 auto;padding-top:20px;text-wrap:balance}.player{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:3px 0}.player span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.player.now span{color:var(--sun);font-weight:700}.player.out{opacity:.45;text-decoration:line-through}.player b{font:400 24px/1.2 "Bowlby One",Impact,sans-serif;letter-spacing:5px;white-space:nowrap}.player i{font-style:normal;color:#f6efe433}.player i.hit{color:var(--coral)}
+#garage{background:linear-gradient(#17120f66,#0000 30%,#0000 50%,#17120fcc)}#garage h2{margin-bottom:auto}#tabs{display:flex;gap:6px;margin:10px 0}#tabs button{flex:1;padding:0;min-height:44px;font-size:18px}#shelf{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;touch-action:pan-x}#shelf button{flex:none;min-height:56px;padding:0 14px}#shelf small{display:block;font-weight:500;font-size:15px;margin-top:4px}#tabs button,#shelf button{background:#f6efe41f;color:var(--paper)}#tabs button[aria-pressed=true],#shelf button[aria-pressed=true]{background:var(--sun);color:var(--plum)}
+#timer{height:10px;border-radius:5px;background:#17120f99;margin-top:14px;overflow:hidden}#timer i{display:block;height:100%;background:var(--coral)}
+@media(prefers-reduced-motion:reduce){#trick.on{animation-timing-function:steps(1)}}
+@media(max-height:560px){.panel h1{font-size:48px}}
+</style></head><body>
+<div id="stage">
+  <canvas id="c" aria-label="Skateboard rolling down an alley"></canvas>
+  <div id="hud" hidden>
+    <div id="score" class="big">0</div><div id="lives"><i></i><i></i><i></i></div><div id="heat"></div><div id="hot"></div>
+    <button id="pause" aria-label="Pause"></button><div id="called"></div>
+    <div id="trick" class="big" role="status"></div><div id="throw"></div><div id="toast" role="status"></div>
+    <div id="bal" hidden><i></i></div><div id="combo"></div>
+  </div>
+  <div id="flash"></div>
+
+  <section id="menu" class="panel">
+    <h1 class="big">Flip<br>Alley</h1>
+    <div class="card" id="intro"><p id="how"><b>Your phone is the skateboard.</b> Pop it up, flip it all the way round, catch it. The board does whatever your phone did.</p>
+      <p>Stand over a bed or couch, use a case, keep people clear. Lock your screen to portrait.</p></div>
+    <div class="card"><p><b id="starline"></b></p><ul id="goals" class="goals"></ul></div>
+    <p id="msg" class="card msg" role="status" hidden></p>
+    <p id="loading" class="card" role="status">Building the alley<i><b id="loadbar"></b></i></p>
+    <button id="play" class="go" disabled>Drop in</button>
+    <div class="row three"><button id="todaily" disabled>Daily</button><button id="toparty" disabled>S.K.A.T.E.</button><button id="togarage" disabled>Garage</button></div>
+    <div class="row"><button id="swipe" class="ghost" disabled>Use swipes</button><button id="stance" class="ghost">Regular</button></div>
+  </section>
+
+  <section id="coach" class="panel" hidden><h2 id="ct" class="big"></h2><p id="cp"></p><div id="timer" hidden><i></i></div><button id="skip" class="ghost">Skip practice</button></section>
+
+  <section id="paused" class="panel" hidden><h2 class="big">Paused</h2>
+    <div class="card"><p id="help"></p></div><div class="card"><ul id="pgoals" class="goals"></ul></div>
+    <button id="resume" class="go">Keep rolling</button>
+    <div class="row"><button id="popf">Pop: normal</button><button id="mute">Sound on</button></div>
+    <div class="row"><button id="music">Music on</button><button id="gfx">Graphics: auto</button></div>
+    <div class="row"><button id="again">Practice</button><button id="quit">Quit</button></div></section>
+
+  <section id="over" class="panel" hidden><h2 class="big" id="oh">Slammed</h2><div id="final" class="big">0</div>
+    <div class="card" style="margin-top:14px"><p id="stats"></p><p id="fast"></p><ul id="ogoals" class="goals"></ul><p><b id="won"></b></p></div>
+    <textarea id="copytext" rows="4" readonly hidden aria-label="Your result"></textarea>
+    <div class="row" id="copyrow" style="margin:0 0 10px"><button id="copy">Copy result</button><button id="post">Post score</button></div><p id="postnote" class="small" hidden>Posting shows your name and score to everyone who can open this game.</p>
+    <button id="retry" class="go">Run it back</button><div class="row"><button id="home" class="ghost">Menu</button></div></section>
+
+  <section id="daily" class="panel dim" hidden><h2 class="big">Daily alley<br><span id="dtitle"></span></h2>
+    <div class="card"><p id="dplace"></p><p id="dbest"></p></div><div class="card" hidden><ul id="dboard" class="scores"></ul></div><p class="card msg" role="status" hidden></p>
+    <button id="dgo" class="go">Drop in</button><div class="row"><button id="dswipe" class="ghost">Use swipes</button><button id="dback" class="ghost">Menu</button></div></section>
+
+  <section id="party" class="panel dim" hidden><h2 class="big">S.K.A.T.E.</h2>
+    <div class="card"><p>One phone, two to four people. Set a trick, pass the phone, and everyone has to match it. Miss and you take a letter. Spell SKATE and you’re out.</p></div>
+    <div id="people"></div><div class="row" style="margin:0 0 12px"><button id="more">Add player</button><button id="fewer">Remove player</button></div><p class="card msg" role="status" hidden></p>
+    <button id="sgo" class="go">Start</button><div class="row"><button id="sswipe" class="ghost">Use swipes</button><button id="pback" class="ghost">Menu</button></div></section>
+
+  <section id="turn" class="panel dim" hidden><p id="news" class="big"></p><div id="letters" class="card"></div><h2 id="tt" class="big"></h2><div class="card"><p id="tp"></p></div>
+    <button id="got" class="go"></button><div class="row"><button id="tquit" class="ghost">End game</button></div></section>
+
+  <section id="garage" class="panel" hidden><h2 class="big">Garage</h2>
+    <div class="card"><p id="stars"></p><div id="tabs"><button data-tab="deck">Deck</button><button data-tab="wheel">Wheels</button><button data-tab="grip">Grip</button><button data-tab="place">Place</button></div><div id="shelf"></div><p id="lock" role="status"></p></div>
+    <button id="gback" class="go">Done</button></section>
+</div>
+<script src="three.min.js"></script>
+<script src="motion.js"></script>
+<script src="goals.js"></script>
+<script src="music.js"></script>
+<script src="paint.js"></script>
+<script src="world.js"></script>
+<script src="game.js"></script>
+</body></html>
